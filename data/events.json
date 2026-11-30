@@ -1,0 +1,50 @@
+[
+  {
+    "id": "evt-101",
+    "title": "Introduction to Web Accessibility",
+    "category": "Workshop",
+    "date": "2026-11-05T14:00",
+    "capacity": 30,
+    "description": "Learn practical ways to make websites more accessible to different users."
+  },
+  {
+    "id": "evt-102",
+    "title": "Software Architecture in Practice",
+    "category": "Talk",
+    "date": "2026-11-10T16:30",
+    "capacity": 60,
+    "description": "A guest talk about architecture decisions, trade-offs, and real software projects."
+  },
+  {
+    "id": "evt-103",
+    "title": "Student Board Game Evening",
+    "category": "Social",
+    "date": "2026-11-13T18:00",
+    "capacity": 24,
+    "description": "Meet other students for an informal evening of board games and conversation."
+  },
+  {
+    "id": "evt-104",
+    "title": "Frontend Mini Hackathon",
+    "category": "Workshop",
+    "date": "2026-11-18T13:00",
+    "capacity": 40,
+    "description": "Work in small teams to prototype a simple web interface during an afternoon session."
+  },
+  {
+    "id": "evt-105",
+    "title": "Campus Badminton Meetup",
+    "category": "Sports",
+    "date": "2026-11-21T10:00",
+    "capacity": 16,
+    "description": "A friendly badminton session for beginners and experienced players."
+  },
+  {
+    "id": "evt-106",
+    "title": "Careers in Web Engineering",
+    "category": "Talk",
+    "date": "2026-11-25T15:00",
+    "capacity": 45,
+    "description": "Discuss internships, portfolio projects, and skills that matter in frontend development."
+  }
+]

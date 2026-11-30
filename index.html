@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AUT Events | University Event Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="#home">AUT Events</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+              aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="#events">Events</a></li>
+          <li class="nav-item"><a class="nav-link" href="#registrations">My registrations</a></li>
+          <li class="nav-item"><a class="nav-link" href="#manage">Manage events</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <header id="home" class="py-5">
+    <div class="container">
+      <p class="text-uppercase small fw-bold">Budapest University Community</p>
+      <h1 class="display-5">AUT Events</h1>
+      <p class="lead">Discover talks, workshops, student activities, and community events.</p>
+    </div>
+  </header>
+
+  <main class="container py-4">
+    <section id="events" class="mb-5">
+      <h2 class="h3">Event catalogue</h2>
+      <p>Browse upcoming university events.</p>
+      <!-- TODO: Add search, category filtering, sorting, and the event catalogue. -->
+      <div id="event-list" class="row g-3"></div>
+      <p id="events-message" class="text-secondary" role="status">The event catalogue has not been loaded yet.</p>
+    </section>
+
+    <section id="registrations" class="mb-5">
+      <h2 class="h3">My registrations</h2>
+      <p>Manage the events you have registered for.</p>
+      <!-- TODO: Display registrations and provide a way to cancel a registration. -->
+      <div id="registration-list"></div>
+    </section>
+
+    <section id="manage" class="mb-5">
+      <h2 class="h3">Manage events</h2>
+      <p>Add, edit, and remove events according to the homework requirements.</p>
+      <!-- TODO: Add the event-management interface and form. -->
+      <div id="manage-event-list"></div>
+    </section>
+  </main>
+
+  <footer class="border-top py-3">
+    <div class="container small text-secondary">AUT Events — Web Development homework starter</div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
