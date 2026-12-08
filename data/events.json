@@ -1,11 +1,12 @@
-[
+  [
   {
     "id": "evt-101",
     "title": "Introduction to Web Accessibility",
     "category": "Workshop",
     "date": "2026-11-05T14:00",
     "capacity": 30,
-    "description": "Learn practical ways to make websites more accessible to different users."
+    "description": "Learn practical ways to make websites more accessible to different users.",
+    "location": "Building I, room IE220"
   },
   {
     "id": "evt-102",
@@ -13,7 +14,8 @@
     "category": "Talk",
     "date": "2026-11-10T16:30",
     "capacity": 60,
-    "description": "A guest talk about architecture decisions, trade-offs, and real software projects."
+    "description": "A guest talk about architecture decisions, trade-offs, and real software projects.",
+    "location": "Building Q, room QBF13"
   },
   {
     "id": "evt-103",
@@ -21,7 +23,8 @@
     "category": "Social",
     "date": "2026-11-13T18:00",
     "capacity": 24,
-    "description": "Meet other students for an informal evening of board games and conversation."
+    "description": "Meet other students for an informal evening of board games and conversation.",
+    "location": "Building I, room IB410"
   },
   {
     "id": "evt-104",
@@ -29,7 +32,8 @@
     "category": "Workshop",
     "date": "2026-11-18T13:00",
     "capacity": 40,
-    "description": "Work in small teams to prototype a simple web interface during an afternoon session."
+    "description": "Work in small teams to prototype a simple web interface during an afternoon session.",
+    "location": "Building I, room IL307"
   },
   {
     "id": "evt-105",
@@ -37,7 +41,8 @@
     "category": "Sports",
     "date": "2026-11-21T10:00",
     "capacity": 16,
-    "description": "A friendly badminton session for beginners and experienced players."
+    "description": "A friendly badminton session for beginners and experienced players.",
+    "location": "Building Q, room QBF15"
   },
   {
     "id": "evt-106",
@@ -45,6 +50,7 @@
     "category": "Talk",
     "date": "2026-11-25T15:00",
     "capacity": 45,
-    "description": "Discuss internships, portfolio projects, and skills that matter in frontend development."
+    "description": "Discuss internships, portfolio projects, and skills that matter in frontend development.",
+    "location": "Building Q, room QBF15"
   }
 ]
