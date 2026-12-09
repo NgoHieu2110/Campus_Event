@@ -38,6 +38,39 @@
       <h2 class="h3">Event catalogue</h2>
       <p>Browse upcoming university events.</p>
       <!-- TODO: Add search, category filtering, sorting, and the event catalogue. -->
+      <div class="row g-2 align-items-end mb-3" id="event-controls">
+        <div class="col-12 col-md-5">
+          <label for="event-search" class="form-label">Search events</label>
+          <input
+            type="search"
+            id="event-search"
+            class="form-control"
+            placeholder="Title, description or location"
+          >
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label for="event-category" class="form-label">Category</label>
+          <select id="event-category" class="form-select">
+            <option value="" selected>All categories</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <label for="event-sort" class="form-label">Sort by</label>
+          <select id="event-sort" class="form-select">
+            <option value="date" selected>Date: soonest</option>
+            <option value="title">Title: A to Z</option>
+            <option value="places">Places: most available</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-2">
+          <button type="button" id="toolbar-clear-btn" class="btn btn-outline-secondary w-100">
+            Clear filters
+          </button>
+        </div>
+      </div>
       <div id="event-list" class="row g-3"></div>
       <p id="events-message" class="text-secondary" role="status">The event catalogue has not been loaded yet.</p>
     </section>
@@ -110,6 +143,89 @@
             data-bs-dismiss="modal"
           >
             Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="modal fade"
+    id="registerModal"
+    tabindex="-1"
+    aria-labelledby="registerModalLabel"
+    aria-hidden="true"
+  >
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="registerModalLabel">Register for event</h5>
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="modal"
+            aria-label="Close"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          <!-- JS fills in the name of the event being registered -->
+          <p class="fw-semibold mb-3" id="registerEventTitle"></p>
+
+          <!-- General errors: duplicate email, event full, ... -->
+          <div id="registerFormError" class="alert alert-danger d-none" role="alert"></div>
+
+          <form id="registerForm" novalidate>
+            <!-- Which event is being registered (set by JS when the modal opens) -->
+            <input type="hidden" id="registerEventId">
+
+            <div class="mb-3">
+              <label for="registerName" class="form-label">Full name</label>
+              <input
+                type="text"
+                id="registerName"
+                class="form-control"
+                autocomplete="name"
+                maxlength="100"
+                required
+              >
+              <div class="invalid-feedback" id="registerNameError"></div>
+            </div>
+
+            <div class="mb-3">
+              <label for="registerEmail" class="form-label">Email</label>
+              <input
+                type="email"
+                id="registerEmail"
+                class="form-control"
+                autocomplete="email"
+                required
+              >
+              <div class="invalid-feedback" id="registerEmailError"></div>
+            </div>
+
+            <div class="form-check mb-1">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="registerConfirm"
+                required
+              >
+              <label class="form-check-label" for="registerConfirm">
+                I confirm that the details above are correct and I will attend this event.
+              </label>
+              <div class="invalid-feedback" id="registerConfirmError"></div>
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+            Cancel
+          </button>
+          <!-- Outside the <form>, so it is linked with the form attribute -->
+          <button type="submit" form="registerForm" class="btn btn-primary">
+            Register
           </button>
         </div>
       </div>

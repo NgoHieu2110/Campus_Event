@@ -12,6 +12,14 @@
 let events = [];
 let registrations = [];
 
+const DEFAULT_FILTERS = {
+  search: "",        
+  category: "",      
+  sort: "date",      
+};
+
+let filters = {...DEFAULT_FILTERS};
+
 document.addEventListener("DOMContentLoaded", initializeApp);
 
 async function initializeApp() {
@@ -31,7 +39,8 @@ async function initializeApp() {
     }
   }
 
-  renderEvents(events)
+  populateCategoryOptions()
+  updateCatalogue()
   setupEventHandlers()
   // TODO: Set up event handlers.
   // TODO: Render the application.
@@ -57,6 +66,160 @@ function getRegistrationCount(evenID){
 function getAvailablePlaces(event){
   if(!event) return 0;
   return Math.max(0, event.capacity - getRegistrationCount(event.id));
+}
+
+function getEventTime(event){
+  const time = new Date(event.date).getTime();
+  return Number.isNaN(time) ? Infinity : time;
+}
+
+function getCategories(){
+  const categorySet = new Set();
+
+  events.forEach((event)=>{
+    const category = String(event.category??"").trim();
+    if(category !== "") categorySet.add(category);
+  });
+
+  return [...categorySet].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" })
+  );
+}
+
+function findEventById(eventId) {
+  if (eventId === undefined || eventId === null || eventId === "") return null;
+  return events.find((item) => String(item.id) === String(eventId)) ?? null;
+}
+
+function clearRegisterFormErrors() {
+  const form = document.getElementById("registerForm");
+  const generalError = document.getElementById("registerFormError");
+
+  if (form) {
+    form.querySelectorAll(".is-invalid").forEach((el) => {
+      el.classList.remove("is-invalid");
+    });
+    form.querySelectorAll(".invalid-feedback").forEach((el) => {
+      el.textContent = "";
+    });
+  }
+
+  if (generalError) {
+    generalError.textContent = "";
+    generalError.classList.add("d-none");
+  }
+}
+
+function resetRegisterForm() {
+  const form = document.getElementById("registerForm");
+  if (!form) return;
+
+  form.reset();
+  clearRegisterFormErrors();
+}
+
+function openRegisterModal(eventId) {
+  const event = findEventById(eventId);
+  if (!event) return;
+
+  const modalEl = document.getElementById("registerModal");
+  const titleEl = document.getElementById("registerEventTitle");
+  const eventIdEl = document.getElementById("registerEventId");
+  if (!modalEl || !titleEl || !eventIdEl) return;
+
+  resetRegisterForm();
+  titleEl.textContent = event.title ?? "Untitled Event";
+  eventIdEl.value = String(event.id);
+
+  if (typeof bootstrap === "undefined" || !bootstrap.Modal) return;
+
+  modalEl.addEventListener(
+    "shown.bs.modal",
+    () => document.getElementById("registerName")?.focus(),
+    { once: true }
+  );
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+function populateCategoryOptions(){
+  const selectEl = document.getElementById("event-category");
+  if (!selectEl) return;
+
+  const categories = getCategories();
+  if (filters.category !== "" && !categories.includes(filters.category)) {
+    filters.category = "";
+  }
+  selectEl.innerHTML = "";
+  const allOption = document.createElement("option");
+  allOption.value = "";
+  allOption.textContent = "All categories";
+  selectEl.appendChild(allOption);
+
+  categories.forEach((category) => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    selectEl.appendChild(option);
+  });
+
+  selectEl.value = filters.category;
+}
+
+function matchesSearch(event,keyword){
+  if(!keyword) return true;
+
+  const text = [event.title, event.description, event.location]
+        .map((field) => String(field??"").toLowerCase())
+        .join("");
+
+  return text.includes(keyword);
+}
+
+function compareByDate(a,b){
+  const timeA = getEventTime(a);
+  const timeB = getEventTime(b);
+
+  if(timeA === timeB) return 0;
+  return timeA < timeB ? -1 : 1;
+}
+
+function compareByTitle(a,b){
+  return String(a.title ?? "").localeCompare(String(b.title ?? ""), undefined, {
+    sensitivity: "base",
+  });
+}
+
+function getComparator(sortType){
+  switch(sortType){
+    case "title":
+      return (a,b) => compareByTitle(a,b) || compareByDate(a,b);
+    case "places":
+      return (a,b) => getAvailablePlaces(b) - getAvailablePlaces(a) ||
+                      compareByDate(a,b) || compareByTitle(a,b);
+    case "date":
+      return(a,b) => compareByDate(a,b) || compareByTitle(a,b)
+  }
+}
+
+function filterAndSortEvents(){
+  let results = [...events];
+
+  const keyword = filters.search.trim().toLowerCase();
+  results = results.filter((event)=> matchesSearch(event,keyword));
+
+  if(filters.category !== ""){
+    results = results.filter((event) => event.category === filters.category);
+  }
+
+  results.sort(getComparator(filters.sort));
+
+  return results;
+}
+
+function updateCatalogue() {
+  const visibleEvents = filterAndSortEvents();
+  renderEvents(visibleEvents);
 }
 
 function formatDate(isoString) {
@@ -101,9 +264,36 @@ async function loadEvents(url = "./data/events.json", {timeoutMs = 8000} = {}){
   }
 }
 
+function getActiveFilterText() {
+  const parts = [];
+
+  const keyword = filters.search.trim();
+  if (keyword !== "") parts.push(`Search: "${keyword}"`);
+  if (filters.category !== "") parts.push(`Category: ${filters.category}`);
+  if(filters.sort !=="") parts.push(`Sort: ${filters.sort}`);
+
+  return parts.join(" · ");
+}
+
+function updateEventMessage(count){
+  const messageEL = document.getElementById("events-message");
+  if (!messageEL) return;
+
+  const total = events.length;
+  const label = total === 1 ? "event" : "events";
+
+  let text = `Showing ${count} of ${total} ${label}`;
+
+  const filterText = getActiveFilterText();
+  if (filterText !== "") {
+    text += ` (Filtered by ${filterText})`;
+  }
+
+  messageEL.textContent = text;
+}
+
 function renderEvents(list){
   const listEL = document.getElementById("event-list");
-  const messageEL = document.getElementById("events-message")
   if(!listEL) return;
   listEL.innerHTML = "";
 
@@ -134,13 +324,10 @@ function renderEvents(list){
       `;
     }
 
-    if (messageEL) {
-      messageEL.textContent = "Showing 0 events";
-    }
+    updateEventMessage(0);
     return;
   }
 
-  // 3. Tạo từng cột và card cho mỗi event
   const fragment = document.createDocumentFragment();
 
   list.forEach((event) => {
@@ -148,6 +335,8 @@ function renderEvents(list){
     col.className = "col-md-6 col-lg-4";
 
     const available = getAvailablePlaces(event);
+    const registeredCount = getRegistrationCount(event.id);
+    const isFull = available === 0;
     const formattedDate = formatDate(event.date);
     const eventId = event.id ?? "";
     //const registered = getRegisteredCount(eventId)
@@ -162,8 +351,8 @@ function renderEvents(list){
           <h5 class="card-title">${escapeHtml(event.title ?? "Untitled Event")}</h5>
           <p class="card-text small mb-1"><strong>Date:</strong> ${escapeHtml(formattedDate)}</p>
           <p class="card-text small mb-2"><strong>Location:</strong> ${escapeHtml(event.location ?? "TBA")}</p>
-          <small class="text-secondary">Capacity: ${escapeHtml(event.capacity)} - Registered: TBA</small>
-          <div class="mt-auto">
+          <small class="text-secondary">Capacity: ${escapeHtml(event.capacity)} - Registered: ${registeredCount}</small>
+          <div class="mt-auto pt-3 d-flex gap-2">
             <button
               type="button"
               class="btn btn-primary btn-sm event-details-btn"
@@ -171,7 +360,16 @@ function renderEvents(list){
             >
               Details
             </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm register-btn"
+              data-event-id="${escapeHtml(eventId)}"
+              ${isFull ? "disabled" : ""}
+            >
+              ${isFull ? "Event full" : "Register"}
+            </button>
           </div>
+
         </div>
       </div>
     `;
@@ -180,17 +378,12 @@ function renderEvents(list){
   });
 
   listEL.appendChild(fragment);
-  if (messageEL) {
-    const label = list.length === 1 ? "event" : "events";
-    messageEL.textContent = `Showing ${list.length} ${label}`;
-  }
+  updateEventMessage(list.length);
 }
 
 function showEventDetails(eventId) {
-  if (eventId === undefined || eventId === null || eventId === "") return;
-
   // So sánh linh hoạt giữa string/number để tránh lệch kiểu id từ dataset và JSON
-  const event = events.find((item) => String(item.id) === String(eventId));
+  const event = findEventById(eventId);
   if (!event) return;
 
   const titleEl = document.getElementById("eventDetailsModalLabel");
@@ -222,16 +415,78 @@ function showEventDetails(eventId) {
   modalInstance.show();
 }
 
+function resetFilters(){
+  filters = {...DEFAULT_FILTERS};
+}
+
+function syncControlsWithFilters() {
+  const searchEl = document.getElementById("event-search");
+  const categoryEl = document.getElementById("event-category");
+  const sortEl = document.getElementById("event-sort");
+
+  if (searchEl) searchEl.value = filters.search;
+  if (categoryEl) categoryEl.value = filters.category;
+  if (sortEl) sortEl.value = filters.sort;
+}
+
+function clearFilters() {
+  resetFilters();
+  syncControlsWithFilters();
+  updateCatalogue();
+}
+
 function setupEventHandlers() {
   const listEl = document.getElementById("event-list");
-  if (!listEl) return;
+  const searchEl = document.getElementById("event-search");
+  const categoryEl = document.getElementById("event-category");
+  const sortEl = document.getElementById("event-sort");
+  const toolbarClearBtn = document.getElementById("toolbar-clear-btn");
 
-  listEl.addEventListener("click", (e) => {
-    const btn = e.target.closest(".event-details-btn");
-    if (!btn || !listEl.contains(btn)) return;
-    const id = btn.dataset.eventId;
-    showEventDetails(id);
-  });
+  if (searchEl) {
+    searchEl.addEventListener("input", () => {
+      filters.search = searchEl.value;
+      updateCatalogue();
+    });
+  }
+
+  if (categoryEl) {
+    categoryEl.addEventListener("change", () => {
+      filters.category = categoryEl.value;
+      updateCatalogue();
+    });
+  }
+
+  if (sortEl) {
+    sortEl.addEventListener("change", () => {
+      filters.sort = sortEl.value;
+      updateCatalogue();
+    });
+  }
+
+  if (toolbarClearBtn) {
+    toolbarClearBtn.addEventListener("click", clearFilters);
+  }
+
+  if (listEl) {
+    listEl.addEventListener("click", (e) => {
+      const detailsBtn = e.target.closest(".event-details-btn");
+      if (detailsBtn && listEl.contains(detailsBtn)) {
+        showEventDetails(detailsBtn.dataset.eventId);
+        return;
+      }
+
+      const registerBtn = e.target.closest(".register-btn");
+      if(registerBtn && listEl.contains(registerBtn)) {
+          openRegisterModal(registerBtn.dataset.eventId);
+          return;
+      }
+
+      const clearBtn = e.target.closest(".clear-filters-btn");
+      if (clearBtn && listEl.contains(clearBtn)) {
+        clearFilters();
+      }
+    });
+  }
 }
 
 function escapeHtml(value) {
