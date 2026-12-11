@@ -20,6 +20,18 @@ const DEFAULT_FILTERS = {
 
 let filters = {...DEFAULT_FILTERS};
 
+const MIN_NAME_LENGTH = 2;
+const MAX_NAME_LENGTH = 100;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const TOAST_STYLES = {
+  success: "text-bg-success",
+  danger: "text-bg-danger",
+  info: "text-bg-info",
+};
+
+const TOAST_DELAY_MS = 4000;
+
 document.addEventListener("DOMContentLoaded", initializeApp);
 
 async function initializeApp() {
@@ -40,10 +52,11 @@ async function initializeApp() {
   }
 
   populateCategoryOptions()
-  updateCatalogue()
-  setupEventHandlers()
-  // TODO: Set up event handlers.
   // TODO: Render the application.
+  updateCatalogue()
+  renderRegistrations() //Feature C
+  // TODO: Set up event handlers.
+  setupEventHandlers()
 }
 
 /*
@@ -58,6 +71,209 @@ async function initializeApp() {
  * These are suggestions, not prewritten solutions.
  */
 
+//Feature C
+function normalizeEmail(email) {
+  return String(email ?? "").trim().toLowerCase();
+}
+//Feature C
+function isValidEmail(email) {
+  return EMAIL_PATTERN.test(normalizeEmail(email));
+}
+//Feature C
+function isDuplicateRegistration(eventId, email) {
+  if (!Array.isArray(registrations)) return false;
+
+  const targetEmail = normalizeEmail(email);
+
+  return registrations.some(
+    (reg) =>
+      String(reg.eventId) === String(eventId) &&
+      normalizeEmail(reg.email) === targetEmail
+  );
+}
+//Feature C
+function validateRegistrationForm(data) {
+  const errors = {};
+
+  const name = String(data?.name ?? "").trim();
+  if (name === "") {
+    errors.name = "Please enter your full name.";
+  } else if (name.length < MIN_NAME_LENGTH) {
+    errors.name = `Name must be at least ${MIN_NAME_LENGTH} characters.`;
+  } else if (name.length > MAX_NAME_LENGTH) {
+    errors.name = `Name must be at most ${MAX_NAME_LENGTH} characters.`;
+  }
+
+  const email = normalizeEmail(data?.email);
+  if (email === "") {
+    errors.email = "Please enter your email address.";
+  } else if (!isValidEmail(email)) {
+    errors.email = "Please enter a valid email address, for example name@example.com.";
+  }
+
+  if (data?.confirmed !== true) {
+    errors.confirmed = "You must confirm before registering.";
+  }
+
+  return errors;
+}
+//Feature C
+function readRegisterFormData() {
+  return {
+    eventId: document.getElementById("registerEventId")?.value ?? "",
+    name: (document.getElementById("registerName")?.value ?? "").trim(),
+    email: normalizeEmail(document.getElementById("registerEmail")?.value),
+    confirmed: document.getElementById("registerConfirm")?.checked === true,
+  };
+}
+//Feature C
+function generateRegistrationId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `reg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+//Feature C
+function createRegistration(event, data) {
+  return {
+    id: generateRegistrationId(),
+    eventId: event.id,
+    name: data.name,
+    email: data.email,
+    registeredAt: new Date().toISOString(),
+  };
+}
+
+//Feature F
+function saveRegistrations() {
+}
+//Feature C
+function showRegisterFieldErrors(errors) {
+  const fields = [
+    { key: "name", inputId: "registerName", errorId: "registerNameError" },
+    { key: "email", inputId: "registerEmail", errorId: "registerEmailError" },
+    { key: "confirmed", inputId: "registerConfirm", errorId: "registerConfirmError" },
+  ];
+
+  fields.forEach(({ key, inputId, errorId }) => {
+    const input = document.getElementById(inputId);
+    const errorEl = document.getElementById(errorId);
+    if (!input || !errorEl) return;
+
+    if (errors[key]) {
+      input.classList.add("is-invalid");
+      errorEl.textContent = errors[key];
+    }
+  });
+}
+//Feature C
+function showRegisterGeneralError(message) {
+  const el = document.getElementById("registerFormError");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("d-none");
+}
+//Feature C
+function refreshAfterRegistrationChange() {
+  updateCatalogue();
+  renderRegistrations();
+}
+//Feature C
+function closeRegisterModal() {
+  const modalEl = document.getElementById("registerModal");
+  if (!modalEl || typeof bootstrap === "undefined" || !bootstrap.Modal) return;
+  bootstrap.Modal.getInstance(modalEl)?.hide();
+}
+//Feature C
+function showMessage(text, type = "success") {
+  const container = document.getElementById("toastContainer");
+  if (!container || typeof bootstrap === "undefined" || !bootstrap.Toast) {
+    console.warn(text);
+    return;
+  }
+
+  const styleClass = TOAST_STYLES[type] ?? TOAST_STYLES.success;
+
+  const toastEl = document.createElement("div");
+  toastEl.className = `toast align-items-center border-0 ${styleClass}`;
+  toastEl.setAttribute("role", type === "danger" ? "alert" : "status");
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "d-flex";
+
+  const body = document.createElement("div");
+  body.className = "toast-body";
+  body.textContent = text; // user-entered names go through textContent
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "btn-close btn-close-white me-2 m-auto";
+  closeBtn.setAttribute("data-bs-dismiss", "toast");
+  closeBtn.setAttribute("aria-label", "Close");
+
+  wrapper.append(body, closeBtn);
+  toastEl.appendChild(wrapper);
+  container.appendChild(toastEl);
+
+  toastEl.addEventListener("hidden.bs.toast", () => toastEl.remove(), { once: true });
+
+  new bootstrap.Toast(toastEl, { delay: TOAST_DELAY_MS }).show();
+}
+//Feature C
+function showSuccessMessage(message) {
+  showMessage(message, "success");
+}
+//Feature C
+function handleRegisterSubmit(e) {
+  // 1. Stop the page from reloading
+  e.preventDefault();
+
+  // Clear errors from the previous attempt
+  clearRegisterFormErrors();
+
+  // 2. Read and normalise the values
+  const data = readRegisterFormData();
+
+  // 3. Validate the fields
+  const errors = validateRegistrationForm(data);
+  if (Object.keys(errors).length > 0) {
+    showRegisterFieldErrors(errors);
+    return;
+  }
+
+  // 4. Look the event up again
+  const event = findEventById(data.eventId);
+  if (!event) {
+    showRegisterGeneralError("This event no longer exists.");
+    return;
+  }
+
+  // 5. Capacity check (second line of defence after the disabled button)
+  if (getAvailablePlaces(event) <= 0) {
+    showRegisterGeneralError("Sorry, this event is already full.");
+    return;
+  }
+
+  // 6. Duplicate check (case-insensitive email, same event)
+  if (isDuplicateRegistration(event.id, data.email)) {
+    showRegisterGeneralError("This email address is already registered for this event.");
+    return;
+  }
+
+  // 7. Create the registration and add it
+  registrations.push(createRegistration(event, data));
+
+  // 8. Persist (empty for now, feature F)
+  saveRegistrations();
+
+  // 9. Update the UI
+  refreshAfterRegistrationChange();
+
+  // 10. Close the modal and confirm
+  closeRegisterModal();
+  showSuccessMessage(`${data.name} registered for "${event.title}".`);
+}
+//Feature C
 function getRegistrationCount(evenID){
   if(!Array.isArray(registrations)) return 0;
   return registrations.filter(reg => reg.eventId === evenID).length;
@@ -380,6 +596,58 @@ function renderEvents(list){
   listEL.appendChild(fragment);
   updateEventMessage(list.length);
 }
+//Feature C
+function createRegistrationItem(reg) {
+  const event = findEventById(reg.eventId);
+
+  const item = document.createElement("div");
+  item.className = "card mb-2";
+
+  const body = document.createElement("div");
+  body.className = "card-body py-2";
+
+  const title = document.createElement("h5");
+  title.className = "h6 mb-1";
+  title.textContent = event?.title ?? "Unknown event";
+
+  const date = document.createElement("p");
+  date.className = "small mb-1";
+  date.textContent = event ? formatDate(event.date) : "Date unavailable";
+
+  const person = document.createElement("p");
+  person.className = "small text-secondary mb-0";
+  person.textContent = `${reg.name} · ${reg.email}`;
+
+  body.append(title, date, person);
+  item.appendChild(body);
+  return item;
+}
+//Feature C
+function renderRegistrations() {
+  const listEl = document.getElementById("registration-list");
+  if (!listEl) return;
+
+  listEl.innerHTML = "";
+
+  if (!Array.isArray(registrations) || registrations.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "text-secondary mb-0";
+    empty.textContent = "You have not registered for any events yet.";
+    listEl.appendChild(empty);
+    return;
+  }
+
+  const count = document.createElement("p");
+  count.className = "small text-secondary";
+  count.textContent = `${registrations.length} ${
+    registrations.length === 1 ? "registration" : "registrations"
+  }`;
+  listEl.appendChild(count);
+
+  const fragment = document.createDocumentFragment();
+  registrations.forEach((reg) => fragment.appendChild(createRegistrationItem(reg)));
+  listEl.appendChild(fragment);
+}
 
 function showEventDetails(eventId) {
   // So sánh linh hoạt giữa string/number để tránh lệch kiểu id từ dataset và JSON
@@ -486,6 +754,11 @@ function setupEventHandlers() {
         clearFilters();
       }
     });
+  }
+
+  const registerForm = document.getElementById("registerForm"); //Feature C
+  if (registerForm) {
+    registerForm.addEventListener("submit", handleRegisterSubmit);
   }
 }
 

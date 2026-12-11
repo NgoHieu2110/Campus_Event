@@ -121,7 +121,6 @@ Xây dựng một **cổng sự kiện đại học responsive** bằng các cô
   - [ ] Sự kiện đã đầy
   - [ ] Đăng ký trùng
   - [ ] **Dữ liệu đã lưu bị thiếu hoặc không hợp lệ** (ví dụ localStorage bị hỏng, JSON.parse lỗi)
-- [ ] Code phải **do chính bạn viết** và bạn phải **giải thích được từng phần** khi bảo vệ.
 
 ## 11. Gợi ý từ ảnh minh họa trong đề (không bắt buộc giống)
 
