@@ -55,6 +55,7 @@ async function initializeApp() {
   // TODO: Render the application.
   updateCatalogue()
   renderRegistrations() //Feature C
+  renderEventManagement() //Feature E 
   // TODO: Set up event handlers.
   setupEventHandlers()
 }
@@ -177,6 +178,7 @@ function showRegisterGeneralError(message) {
 function refreshAfterRegistrationChange() {
   updateCatalogue();
   renderRegistrations();
+  renderEventManagement();
 }
 //Feature C
 function closeRegisterModal() {
@@ -683,6 +685,114 @@ function handleCancelRegistration(registrationId) {
   refreshAfterRegistrationChange();
 
   showMessage(`Registration for "${eventTitle}" was cancelled.`, "success");
+}
+//Feature E
+function createManageButton(label, className, eventId) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = className;
+  btn.textContent = label;
+  btn.dataset.eventId = eventId;
+  return btn;
+}
+//Feature E
+function createManageToolbar() {
+  const toolbar = document.createElement("div");
+  toolbar.className = "d-flex justify-content-between align-items-center mb-3";
+
+  const count = document.createElement("span");
+  count.className = "text-secondary small";
+  count.textContent = `${events.length} ${events.length === 1 ? "event" : "events"}`;
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.id = "add-event-btn";
+  addBtn.className = "btn btn-primary btn-sm";
+  addBtn.textContent = "Add event";
+
+  toolbar.append(count, addBtn);
+  return toolbar;
+}
+//Feature E
+function createManageRow(event) {
+  const row = document.createElement("tr");
+
+  const eventCell = document.createElement("td");
+  const title = document.createElement("div");
+  title.className = "fw-semibold";
+  title.textContent = event.title ?? "Untitled Event";
+  const location = document.createElement("div");
+  location.className = "small text-secondary";
+  location.textContent = event.location || "Location TBA";
+  eventCell.append(title, location);
+
+  const categoryCell = document.createElement("td");
+  const badge = document.createElement("span");
+  badge.className = "badge text-bg-light border";
+  badge.textContent = event.category ?? "General";
+  categoryCell.appendChild(badge);
+
+  const dateCell = document.createElement("td");
+  dateCell.textContent = formatDate(event.date);
+
+  const placesCell = document.createElement("td");
+  placesCell.textContent = `${getRegistrationCount(event.id)} / ${event.capacity ?? 0}`;
+
+  const actionsCell = document.createElement("td");
+  actionsCell.className = "text-nowrap";
+  const editBtn = createManageButton("Edit", "btn btn-outline-primary btn-sm me-1 edit-event-btn", event.id);
+  const deleteBtn = createManageButton("Delete", "btn btn-outline-danger btn-sm delete-event-btn", event.id);
+  actionsCell.append(editBtn, deleteBtn);
+
+  row.append(eventCell, categoryCell, dateCell, placesCell, actionsCell);
+  return row;
+}
+//Feature E
+function createManageTable() {
+  const wrapper = document.createElement("div");
+  wrapper.className = "table-responsive";
+
+  const table = document.createElement("table");
+  table.className = "table table-hover align-middle";
+
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  ["Event", "Category", "Date", "Places", "Actions"].forEach((label) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+
+  const tbody = document.createElement("tbody");
+  events.forEach((event) => {
+    if (!event) return;
+    tbody.appendChild(createManageRow(event));
+  });
+
+  table.append(thead, tbody);
+  wrapper.appendChild(table);
+  return wrapper;
+}
+//Feature E
+function renderEventManagement() {
+  const listEl = document.getElementById("manage-event-list");
+  if (!listEl) return;
+
+  listEl.innerHTML = ""; //delete old information
+  listEl.appendChild(createManageToolbar()); 
+
+  if (!Array.isArray(events) || events.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "alert alert-secondary mb-0";
+    empty.setAttribute("role", "status");
+    empty.textContent = "There are no events yet. Use “Add event” to create the first one.";
+    listEl.appendChild(empty);
+    return;
+  }
+
+  listEl.appendChild(createManageTable());
 }
 
 function showEventDetails(eventId) {
