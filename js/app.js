@@ -273,10 +273,12 @@ function handleRegisterSubmit(e) {
   closeRegisterModal();
   showSuccessMessage(`${data.name} registered for "${event.title}".`);
 }
-//Feature C
+//Feature D
 function getRegistrationCount(evenID){
   if(!Array.isArray(registrations)) return 0;
-  return registrations.filter(reg => reg.eventId === evenID).length;
+  return registrations.filter(
+    (reg) => String(reg.eventId) === String(evenID)
+  ).length;
 }
 
 function getAvailablePlaces(event){
@@ -596,33 +598,48 @@ function renderEvents(list){
   listEL.appendChild(fragment);
   updateEventMessage(list.length);
 }
-//Feature C
+//Feature D
 function createRegistrationItem(reg) {
   const event = findEventById(reg.eventId);
 
-  const item = document.createElement("div");
-  item.className = "card mb-2";
+  const card = document.createElement("div");
+  card.className = "card mb-2";
 
   const body = document.createElement("div");
   body.className = "card-body py-2";
 
   const title = document.createElement("h5");
   title.className = "h6 mb-1";
-  title.textContent = event?.title ?? "Unknown event";
+  if (event) {
+    title.textContent = event.title;
+  } else {
+    title.textContent = "Event no longer available";
+    title.classList.add("text-danger");
+  }
 
   const date = document.createElement("p");
   date.className = "small mb-1";
   date.textContent = event ? formatDate(event.date) : "Date unavailable";
 
-  const person = document.createElement("p");
-  person.className = "small text-secondary mb-0";
-  person.textContent = `${reg.name} · ${reg.email}`;
+  const name = document.createElement("p");
+  name.className = "small mb-0";
+  name.textContent = `Attendee: ${reg.name || "Unknown"}`;
 
-  body.append(title, date, person);
-  item.appendChild(body);
-  return item;
+  const email = document.createElement("p");
+  email.className = "small text-secondary mb-2";
+  email.textContent = `Email: ${reg.email || "Unknown"}`;
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "btn btn-outline-danger btn-sm cancel-reg-btn";
+  cancelBtn.textContent = "Cancel registration";
+  cancelBtn.dataset.registrationId = reg.id;
+
+  body.append(title, date, name, email, cancelBtn);
+  card.appendChild(body);
+  return card;
 }
-//Feature C
+//Feature D
 function renderRegistrations() {
   const listEl = document.getElementById("registration-list");
   if (!listEl) return;
@@ -636,17 +653,36 @@ function renderRegistrations() {
     listEl.appendChild(empty);
     return;
   }
-
-  const count = document.createElement("p");
-  count.className = "small text-secondary";
-  count.textContent = `${registrations.length} ${
-    registrations.length === 1 ? "registration" : "registrations"
-  }`;
-  listEl.appendChild(count);
-
+  
   const fragment = document.createDocumentFragment();
-  registrations.forEach((reg) => fragment.appendChild(createRegistrationItem(reg)));
+  registrations.forEach((reg) => {
+    if (!reg) return; // bỏ qua phần tử null/hỏng trong dữ liệu lưu
+    fragment.appendChild(createRegistrationItem(reg));
+  });
   listEl.appendChild(fragment);
+}
+//Feature D
+function handleCancelRegistration(registrationId) {
+  const reg = registrations.find((r) => r.id === registrationId);
+  if (!reg) {
+    showMessage("This registration could not be found.", "danger");
+    return;
+  }
+
+  const event = findEventById(reg.eventId);
+  const eventTitle = event ? event.title : "this event";
+  const confirmed = confirm(
+    `Cancel the registration of ${reg.name} for "${eventTitle}"?`
+  );
+  if (!confirmed) return;
+
+  registrations = registrations.filter((r) => r.id !== registrationId);
+
+  saveRegistrations();
+
+  refreshAfterRegistrationChange();
+
+  showMessage(`Registration for "${eventTitle}" was cancelled.`, "success");
 }
 
 function showEventDetails(eventId) {
@@ -759,6 +795,15 @@ function setupEventHandlers() {
   const registerForm = document.getElementById("registerForm"); //Feature C
   if (registerForm) {
     registerForm.addEventListener("submit", handleRegisterSubmit);
+  }
+
+  const registrationListEl = document.getElementById("registration-list");
+  if (registrationListEl) {
+    registrationListEl.addEventListener("click", (e) => {
+      const cancelBtn = e.target.closest(".cancel-reg-btn");
+      if (!cancelBtn) return;
+      handleCancelRegistration(cancelBtn.dataset.registrationId);
+    });
   }
 }
 
