@@ -46,8 +46,34 @@ const MAX_EVENT_CATEGORY_LENGTH = 50;
 const MAX_EVENT_LOCATION_LENGTH = 100;
 const MAX_EVENT_DESCRIPTION_LENGTH = 500;
 
+const STORAGE_PREFIX = "autEvents."; // Prefix "autEvents." keeps this project's data separate from other pages
+const EVENTS_KEY = `${STORAGE_PREFIX}events`;
+const REGISTRATIONS_KEY = `${STORAGE_PREFIX}registrations`;
 
 document.addEventListener("DOMContentLoaded", initializeApp);
+
+async function loadInitialEvents() {
+  const storedEvents = loadStoredEvents();
+  if (storedEvents !== null) {
+    events = storedEvents;
+    return;
+  }
+  await loadEvents("./data/events.json"); 
+  saveEvents(); 
+}
+
+function restoreRegistrations(eventsLoaded) {
+  const storedRegistrations = loadStoredRegistrations();
+  if (!eventsLoaded) {
+    registrations = storedRegistrations;
+    return;
+  }
+
+  registrations = removeOrphanRegistrations(storedRegistrations, events);
+  if (registrations.length !== storedRegistrations.length) {
+    saveRegistrations(); 
+  }
+}
 
 async function initializeApp() {
   // TODO: Load the initial events from data/events.json.
@@ -55,17 +81,21 @@ async function initializeApp() {
   if(messageEL){
     messageEL.textContent=""
   }
-
+  let eventsLoaded = true;
+  let loadErrorText = "";
   try{
-    await loadEvents("./data/events.json");
-    console.log(events)
+    await loadInitialEvents();
   }catch(error){
-    console.error("failed to load events", error)
-    if (messageEL) {
-      messageEL.textContent = `Could not load events: ${error.message}`;
-    }
+    eventsLoaded = false;
+    loadErrorText = `Could not load events: ${error.message}`;
+    console.error("failed to load events", error);
   }
 
+  restoreRegistrations(eventsLoaded);
+
+  if (loadErrorText && messageEL) {
+    messageEL.textContent = loadErrorText; 
+  }
   populateCategoryOptions()
   // TODO: Render the application.
   updateCatalogue()
@@ -158,10 +188,6 @@ function createRegistration(event, data) {
     email: data.email,
     registeredAt: new Date().toISOString(),
   };
-}
-
-//Feature F
-function saveRegistrations() {
 }
 //Feature C
 function showRegisterFieldErrors(errors) {
@@ -265,13 +291,13 @@ function handleRegisterSubmit(e) {
     return;
   }
 
-  // 5. Capacity check (second line of defence after the disabled button)
+  // 5. Capacity check
   if (getAvailablePlaces(event) <= 0) {
     showRegisterGeneralError("Sorry, this event is already full.");
     return;
   }
 
-  // 6. Duplicate check (case-insensitive email, same event)
+  // 6. Duplicate check 
   if (isDuplicateRegistration(event.id, data.email)) {
     showRegisterGeneralError("This email address is already registered for this event.");
     return;
@@ -280,7 +306,7 @@ function handleRegisterSubmit(e) {
   // 7. Create the registration and add it
   registrations.push(createRegistration(event, data));
 
-  // 8. Persist (empty for now, feature F)
+  // 8. Persist 
   saveRegistrations();
 
   // 9. Update the UI
@@ -297,7 +323,7 @@ function getRegistrationCount(evenID){
     (reg) => String(reg.eventId) === String(evenID)
   ).length;
 }
-
+//Feature A
 function getAvailablePlaces(event){
   if(!event) return 0;
   return Math.max(0, event.capacity - getRegistrationCount(event.id));
@@ -307,7 +333,7 @@ function getEventTime(event){
   const time = new Date(event.date).getTime();
   return Number.isNaN(time) ? Infinity : time;
 }
-
+//Feature B
 function getCategories(){
   const categorySet = new Set();
 
@@ -436,7 +462,7 @@ function getComparator(sortType){
       return(a,b) => compareByDate(a,b) || compareByTitle(a,b)
   }
 }
-
+//Feature B
 function filterAndSortEvents(){
   let results = [...events];
 
@@ -451,12 +477,12 @@ function filterAndSortEvents(){
 
   return results;
 }
-
+//Feature B
 function updateCatalogue() {
   const visibleEvents = filterAndSortEvents();
   renderEvents(visibleEvents);
 }
-
+//Feature A
 function formatDate(isoString) {
   if (!isoString) return "TBA";
 
@@ -471,7 +497,7 @@ function formatDate(isoString) {
     minute: "2-digit",
   });
 }
-
+//Feature A
 async function loadEvents(url = "./data/events.json", {timeoutMs = 8000} = {}){
   const controller = new AbortController();
   const timer = setTimeout(()=>controller.abort(),timeoutMs);
@@ -526,7 +552,7 @@ function updateEventMessage(count){
 
   messageEL.textContent = text;
 }
-
+//Feature A
 function renderEvents(list){
   const listEL = document.getElementById("event-list");
   if(!listEL) return;
@@ -1145,8 +1171,101 @@ function handleEventFormSubmit(e) {
   showSuccessMessage(successText);
 }
 //Feature F
-function saveEvents() {
+function saveToStorage(key, data, label) {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+    return true;
+  } catch (error) {
+    console.error(`Could not save ${label} to localStorage:`, error);
+    showMessage(
+      `Your ${label} could not be saved in this browser. Changes will be lost when you refresh the page.`,
+      "danger"
+    );
+    return false;
+  }
 }
+//Feature F
+function saveEvents() {
+  return saveToStorage(EVENTS_KEY, events, "events");
+}
+//Feature F
+function saveRegistrations() {
+  return saveToStorage(REGISTRATIONS_KEY, registrations, "registrations");
+}
+//Feature F
+function loadFromStorage(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null; // nothing saved yet
+
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (error) {
+    console.warn(`Could not read "${key}" from localStorage:`, error);
+    return null;
+  }
+}
+//Feature F
+function isValidId(value) {
+  if (typeof value === "string") return value.trim() !== "";
+  return typeof value === "number" && Number.isFinite(value);
+}
+//Feature F
+function textOr(value, fallback) {
+  return typeof value === "string" ? value : fallback;
+}
+//Feature F
+function sanitizeStoredEvent(item) {
+  if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
+
+  const hasRequiredFields =
+    isValidId(item.id) &&
+    typeof item.title === "string" && item.title.trim() !== "" &&
+    Number.isInteger(item.capacity) && item.capacity > 0;
+  if (!hasRequiredFields) return null;
+
+  return {
+    ...item,
+    category: textOr(item.category, "General"),
+    date: textOr(item.date, ""),
+    location: textOr(item.location, "TBA"),
+    description: textOr(item.description, ""),
+  };
+}
+//Feature F
+function sanitizeStoredRegistration(item) {
+  if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
+
+  const hasRequiredFields =
+    isValidId(item.id) &&
+    isValidId(item.eventId) &&
+    typeof item.email === "string" && item.email.trim() !== "";
+  if (!hasRequiredFields) return null;
+
+  return { ...item, name: textOr(item.name, "") };
+}
+//Feature F
+function loadStoredEvents() {
+  const stored = loadFromStorage(EVENTS_KEY);
+  if (stored === null) return null;
+
+  const valid = stored.map(sanitizeStoredEvent).filter(Boolean);
+
+  if (stored.length > 0 && valid.length === 0) return null;
+  return valid;
+}
+//Feature F
+function loadStoredRegistrations() {
+  const stored = loadFromStorage(REGISTRATIONS_KEY);
+  if (stored === null) return [];
+  return stored.map(sanitizeStoredRegistration).filter(Boolean);
+}
+//Feature F
+function removeOrphanRegistrations(registrationList, eventList) {
+  const eventIds = new Set(eventList.map((event) => String(event.id)));
+  return registrationList.filter((reg) => eventIds.has(String(reg.eventId)));
+}
+
 function showEventDetails(eventId) {
   // So sánh linh hoạt giữa string/number để tránh lệch kiểu id từ dataset và JSON
   const event = findEventById(eventId);
