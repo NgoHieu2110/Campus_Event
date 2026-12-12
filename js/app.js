@@ -32,6 +32,21 @@ const TOAST_STYLES = {
 
 const TOAST_DELAY_MS = 4000;
 
+const EVENT_FORM_FIELDS = [
+  "eventTitle",
+  "eventCategory",
+  "eventCapacity",
+  "eventDate",
+  "eventLocation",
+  "eventDescription",
+];
+
+const MAX_EVENT_TITLE_LENGTH = 100;
+const MAX_EVENT_CATEGORY_LENGTH = 50;
+const MAX_EVENT_LOCATION_LENGTH = 100;
+const MAX_EVENT_DESCRIPTION_LENGTH = 500;
+
+
 document.addEventListener("DOMContentLoaded", initializeApp);
 
 async function initializeApp() {
@@ -794,7 +809,344 @@ function renderEventManagement() {
 
   listEl.appendChild(createManageTable());
 }
+//Feature E string -> "YYYY-MM-DDTHH:mm"
+function toDateTimeLocalValue(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return "";
 
+  const pad = (n) => String(n).padStart(2, "0");
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+//Feature E
+function populateCategoryDatalist() {
+  const datalist = document.getElementById("eventCategoryList");
+  if (!datalist) return;
+
+  datalist.innerHTML = "";
+  getCategories().forEach((category) => {
+    const option = document.createElement("option");
+    option.value = category; // gán qua .value nên an toàn
+    datalist.appendChild(option);
+  });
+}
+//Feature E
+function clearEventFormErrors() {
+  const form = document.getElementById("eventForm");
+  const generalError = document.getElementById("eventFormError");
+
+  if (form) {
+    form.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+    form.querySelectorAll(".invalid-feedback").forEach((el) => (el.textContent = ""));
+  }
+  if (generalError) {
+    generalError.textContent = "";
+    generalError.classList.add("d-none");
+  }
+}
+//Feature E
+function resetEventForm() {
+  const form = document.getElementById("eventForm");
+  if (!form) return;
+
+  form.reset();
+  document.getElementById("eventFormId").value = "";
+  clearEventFormErrors();
+}
+//Feature E
+function fillEventForm(event) {
+  document.getElementById("eventFormId").value = String(event.id);
+  document.getElementById("eventTitle").value = event.title ?? "";
+  document.getElementById("eventCategory").value = event.category ?? "";
+  document.getElementById("eventCapacity").value = event.capacity ?? "";
+  document.getElementById("eventDate").value = toDateTimeLocalValue(event.date);
+  document.getElementById("eventLocation").value = event.location ?? "";
+  document.getElementById("eventDescription").value = event.description ?? "";
+}
+//Feature E
+function prepareEventForm() {
+  resetEventForm(); // form.reset() + eventFormId = "" + clearEventFormErrors()
+  populateCategoryDatalist();
+}
+//Feature E
+function showEventFormModal(titleText) {
+  const modalEl = document.getElementById("eventFormModal");
+  const titleEl = document.getElementById("eventFormModalLabel");
+  if (!modalEl || !titleEl) return;
+
+  titleEl.textContent = titleText;
+
+  if (typeof bootstrap === "undefined" || !bootstrap.Modal) return;
+
+  modalEl.addEventListener(
+    "shown.bs.modal",
+    () => document.getElementById("eventTitle")?.focus(),
+    { once: true }
+  );
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+//Feature E
+function openAddEventModal() {
+  prepareEventForm();               
+  showEventFormModal("Add event");
+}
+//Feature E
+function openEditEventModal(eventId) {
+  const event = findEventById(eventId);
+  if (!event) {
+    showMessage("This event could not be found.", "danger");
+    return;
+  }
+
+  prepareEventForm();
+  fillEventForm(event);            
+  showEventFormModal("Edit event");
+}
+//Feature E
+function handleManageListClick(e) {
+  if (e.target.closest("#add-event-btn")) {
+    openAddEventModal();
+    return;
+  }
+
+  const editBtn = e.target.closest(".edit-event-btn");
+  if (editBtn) {
+    openEditEventModal(editBtn.dataset.eventId);
+    return;
+  }
+
+  const deleteBtn = e.target.closest(".delete-event-btn");
+  if (deleteBtn) {
+    handleDeleteEvent(deleteBtn.dataset.eventId);
+  }
+}
+//Feature E
+function handleDeleteEvent(eventId) {
+  const event = findEventById(eventId);
+  if (!event) {
+    showMessage("This event could not be found.", "danger");
+    return;
+  }
+
+  const registeredCount = getRegistrationCount(event.id);
+  if (!confirm(buildDeleteConfirmText(event, registeredCount))) return;
+
+  const title = event.title; 
+  removeEvent(event.id);
+  const removedCount = removeRegistrationsForEvent(event.id);
+
+  saveEvents();
+  saveRegistrations();
+
+  refreshAfterEventChange();
+  const extra = removedCount > 0
+    ? ` ${removedCount} ${removedCount === 1 ? "registration was" : "registrations were"} also removed.`
+    : "";
+  showSuccessMessage(`Event "${title}" was deleted.${extra}`);
+}
+//Feature E
+function readEventFormData() {
+  return {
+    title: document.getElementById("eventTitle")?.value ?? "",
+    category: document.getElementById("eventCategory")?.value ?? "",
+    capacity: document.getElementById("eventCapacity")?.value ?? "", // luôn là chuỗi
+    date: document.getElementById("eventDate")?.value ?? "",
+    location: document.getElementById("eventLocation")?.value ?? "",
+    description: document.getElementById("eventDescription")?.value ?? "",
+  };
+}
+//Feature E
+function validateRequiredText(value, label, maxLength) {
+  const text = String(value ?? "").trim();
+  if (text === "") return `Please enter the ${label}.`;
+  if (text.length > maxLength) return `The ${label} must be at most ${maxLength} characters.`;
+  return "";
+}
+//Feature E
+function validateEventDate(value) {
+  const text = String(value ?? "").trim();
+  if (text === "") return "Please choose the date and time.";
+  if (Number.isNaN(new Date(text).getTime())) return "Please enter a valid date and time.";
+  return "";
+}
+//Feature E
+function validateEventCapacity(value, editingId) {
+  const text = String(value ?? "").trim();
+  if (text === "") return "Please enter the capacity."; // chặn trước vì Number("") === 0
+
+  const capacity = Number(text);
+  if (!Number.isInteger(capacity) || capacity <= 0) {
+    return "Capacity must be a positive whole number.";
+  }
+
+  if (editingId) {
+    const registered = getRegistrationCount(editingId);
+    if (capacity < registered) {
+      return `Capacity cannot be lower than the ${registered} current ${
+        registered === 1 ? "registration" : "registrations"
+      }.`;
+    }
+  }
+  return "";
+}
+//Feature E
+function validateEventForm(data, editingId = "") {
+  const checks = {
+    title: validateRequiredText(data?.title, "title", MAX_EVENT_TITLE_LENGTH),
+    category: validateRequiredText(data?.category, "category", MAX_EVENT_CATEGORY_LENGTH),
+    capacity: validateEventCapacity(data?.capacity, editingId),
+    date: validateEventDate(data?.date),
+    location: validateRequiredText(data?.location, "location", MAX_EVENT_LOCATION_LENGTH),
+    description: validateRequiredText(data?.description, "description", MAX_EVENT_DESCRIPTION_LENGTH),
+  };
+
+  const errors = {};
+  Object.entries(checks).forEach(([field, message]) => {
+    if (message !== "") errors[field] = message;
+  });
+  return errors;
+}
+//Feature E
+function showEventFieldErrors(errors) {
+  const fields = [
+    { key: "title", inputId: "eventTitle", errorId: "eventTitleError" },
+    { key: "category", inputId: "eventCategory", errorId: "eventCategoryError" },
+    { key: "capacity", inputId: "eventCapacity", errorId: "eventCapacityError" },
+    { key: "date", inputId: "eventDate", errorId: "eventDateError" },
+    { key: "location", inputId: "eventLocation", errorId: "eventLocationError" },
+    { key: "description", inputId: "eventDescription", errorId: "eventDescriptionError" },
+  ];
+
+  let firstInvalidInput = null;
+
+  fields.forEach(({ key, inputId, errorId }) => {
+    const input = document.getElementById(inputId);
+    const errorEl = document.getElementById(errorId);
+    if (!input || !errorEl) return;
+
+    if (errors[key]) {
+      input.classList.add("is-invalid");
+      errorEl.textContent = errors[key];
+      if (!firstInvalidInput) firstInvalidInput = input;
+    }
+  });
+
+  firstInvalidInput?.focus(); // đưa con trỏ tới ô lỗi đầu tiên
+}
+//Feature E
+function normalizeEventData(data) {
+  return {
+    title: String(data.title ?? "").trim(),
+    category: String(data.category ?? "").trim(),
+    capacity: Number(String(data.capacity ?? "").trim()),
+    date: String(data.date ?? "").trim(),
+    location: String(data.location ?? "").trim(),
+    description: String(data.description ?? "").trim(),
+  };
+}
+//Feature E
+function generateEventId() {
+  let id;
+  do {
+    id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? `evt-${crypto.randomUUID()}`
+      : `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  } while (findEventById(id)); 
+  return id;
+}
+//Feature E
+function addEvent(fields) {
+  const newEvent = { id: generateEventId(), ...fields };
+  events.push(newEvent);
+  return newEvent;
+}
+//Feature E
+function updateEvent(eventId, fields) {
+  const event = findEventById(eventId);
+  if (!event) return null;
+
+  Object.assign(event, fields); 
+  return event;
+}
+//Feature E
+function refreshAfterEventChange() {
+  populateCategoryOptions(); 
+  updateCatalogue();
+  renderEventManagement();
+  renderRegistrations(); 
+}
+//Feature E
+function closeEventFormModal() {
+  const modalEl = document.getElementById("eventFormModal");
+  if (!modalEl || typeof bootstrap === "undefined" || !bootstrap.Modal) return;
+  bootstrap.Modal.getInstance(modalEl)?.hide();
+}
+//Feature E
+function removeRegistrationsForEvent(eventId) {
+  const before = registrations.length;
+  registrations = registrations.filter(
+    (reg) => String(reg?.eventId) !== String(eventId)
+  );
+  return before - registrations.length;
+}
+//Feature E
+function removeEvent(eventId) {
+  events = events.filter((item) => String(item.id) !== String(eventId));
+}
+//Feature E
+function buildDeleteConfirmText(event, registeredCount) {
+  let text = `Delete the event "${event.title}"?`;
+  if (registeredCount > 0) {
+    const label = registeredCount === 1 ? "registration" : "registrations";
+    text += `\n\nThis will also remove ${registeredCount} ${label}.`;
+  }
+  return text;
+}
+//Feature E
+function handleEventFormSubmit(e) {
+  e.preventDefault();
+  clearEventFormErrors();
+
+  const rawData = readEventFormData();
+  const editingId = document.getElementById("eventFormId")?.value ?? "";
+
+  const errors = validateEventForm(rawData, editingId);
+  if (Object.keys(errors).length > 0) {
+    showEventFieldErrors(errors);
+    return;
+  }
+
+  const fields = normalizeEventData(rawData);
+  let savedEvent;
+  let successText;
+
+  if (editingId === "") {
+    savedEvent = addEvent(fields);
+    successText = `Event "${savedEvent.title}" was added.`;
+  } else {
+    savedEvent = updateEvent(editingId, fields);
+    if (!savedEvent) {
+      showEventFieldErrors({}); 
+      const generalError = document.getElementById("eventFormError");
+      if (generalError) {
+        generalError.textContent = "This event no longer exists.";
+        generalError.classList.remove("d-none");
+      }
+      return;
+    }
+    successText = `Event "${savedEvent.title}" was updated.`;
+  }
+  
+  saveEvents();
+  refreshAfterEventChange();
+  closeEventFormModal();
+  showSuccessMessage(successText);
+}
+//Feature F
+function saveEvents() {
+}
 function showEventDetails(eventId) {
   // So sánh linh hoạt giữa string/number để tránh lệch kiểu id từ dataset và JSON
   const event = findEventById(eventId);
@@ -914,6 +1266,16 @@ function setupEventHandlers() {
       if (!cancelBtn) return;
       handleCancelRegistration(cancelBtn.dataset.registrationId);
     });
+  }
+
+  const manageListEl = document.getElementById("manage-event-list"); //Feature E
+  if (manageListEl) {
+    manageListEl.addEventListener("click", handleManageListClick);
+  }
+
+  const eventForm = document.getElementById("eventForm");
+  if (eventForm) {
+    eventForm.addEventListener("submit", handleEventFormSubmit);
   }
 }
 
